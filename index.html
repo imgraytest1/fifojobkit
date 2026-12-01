@@ -1334,11 +1334,11 @@ body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
       <h3>Flights for each swing</h3>
       <p class="small mutedt">Add flights from a screenshot or your roster email, or type them in. Tap a flight to check its status on the day.</p>
       <div class="fimp">
-        <div id="fiShot" hidden><label class="btn primary" for="fiFile" style="display:inline-flex">Add from screenshot<input id="fiFile" type="file" accept="image/*" multiple style="position:absolute;opacity:0;width:1px;height:1px"></label></div>
+        <div id="fiShot"><label class="btn primary" for="fiFile" style="display:inline-flex">Add files or screenshots<input id="fiFile" type="file" accept="image/*,.pdf,.docx,.xlsx,.txt,.csv,.eml,.ics" multiple style="position:absolute;opacity:0;width:1px;height:1px"></label><label class="sbtn">Take photo<input id="fiCamera" type="file" accept="image/*" capture="environment"></label></div>
         <p class="small mutedt" id="fiShotNote"></p>
-        <details><summary>Paste roster or booking text instead</summary>
+        <details open><summary>Paste roster or booking text</summary>
           <label class="f" for="fiText">Roster or booking text<textarea id="fiText" placeholder="Paste the text from your roster or booking email"></textarea></label>
-          <button type="button" class="sbtn" id="fiRead">Read flights</button>
+          <button type="button" class="sbtn" id="fiRead">Review flights</button><button type="button" id="fiSave" disabled>Confirm and save flights</button><button type="button" id="fiPaste">Paste screenshot or text</button>
         </details>
         <p class="found" id="fiFound" aria-live="polite"></p>
       </div>
@@ -1898,11 +1898,11 @@ function fifoRead(f,say){ say=say||function(){}; var n=(f.name||'').toLowerCase(
 window.fifoRead=fifoRead;
 
 /* ---- one shared button: add a file or take a photo, text goes into the box and the tool runs ---- */
-var GO={slipText:'slipRead',paste:'readBtn',fiText:'fiRead'};
+var GO={slipText:'slipRead',paste:'readBtn',fiText:null};
 var HID='position:absolute;opacity:0;width:1px;height:1px';
 window.fifoPicker=function(cfg){ var a=cfg.replace(/"/g,''); return '<div class="fread"><div class="row"><label class="sbtn">📎 Add file or screenshot<input type="file" multiple data-fread="'+a+'" style="'+HID+'"></label><label class="sbtn ghost">📷 Take photo<input type="file" accept="image/*" capture="environment" data-fread="'+a+'" style="'+HID+'"></label></div><p class="small mutedt fread-say" aria-live="polite">Screenshot, photo, PDF, Word, Excel or text. Read on your phone, never uploaded.</p></div>'; };
 function fill(){ document.querySelectorAll('span[data-picker]').forEach(function(s){ s.outerHTML=window.fifoPicker(s.dataset.picker); });
-  ['paste','scText','ad','fiText'].forEach(function(id){ var ta=document.getElementById(id); if(!ta||document.querySelector('[data-fread="'+id+'"]')) return; var box=ta.closest('label')||ta; box.insertAdjacentHTML('beforebegin',window.fifoPicker(id)); }); }
+  ['paste','scText','ad'].forEach(function(id){ var ta=document.getElementById(id); if(!ta||document.querySelector('[data-fread="'+id+'"]')) return; var box=ta.closest('label')||ta; box.insertAdjacentHTML('beforebegin',window.fifoPicker(id)); }); }
 document.addEventListener('change',function(e){ var inp=e.target; if(!inp||!inp.matches||!inp.matches('input[data-fread]')) return;
   var files=Array.prototype.slice.call(inp.files||[],0,4); inp.value=''; if(!files.length) return;
   var cfg=inp.dataset.fread, root=inp.closest('.fread'), sayEl=root&&root.querySelector('.fread-say'), ta, go;
@@ -3233,11 +3233,11 @@ const $=id=>document.getElementById(id);
 const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const MON={jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-function fixYear(d,m,y){ const now=new Date(); let yy=y?(+y<100?2000+ +y:+y):now.getFullYear(); let dt=new Date(yy,m,d); if(!y && dt< new Date(now.getFullYear(),now.getMonth(),now.getDate()-30)) dt=new Date(yy+1,m,d); return dt; }
+function fixYear(d,m,y){ const now=new Date(); let yy=y?(+y<100?2000+ +y:+y):now.getFullYear(); let dt=new Date(yy,m,d); if(!y && dt< new Date(now.getFullYear(),now.getMonth(),now.getDate()-30)) dt=new Date(yy+1,m,d); return dt.getDate()===d && dt.getMonth()===m ? dt : null; }
 function parseText(t){
   const out=[]; let curDate=null;
   t.split(/\n+/).forEach(line=>{
-    let m=line.match(/\b(\d{4})-(\d{2})-(\d{2})\b/); if(m) curDate=new Date(+m[1],+m[2]-1,+m[3]);
+    let m=line.match(/\b(\d{4})-(\d{2})-(\d{2})\b/); if(m) curDate=fixYear(+m[3],+m[2]-1,+m[1]);
     else if((m=line.match(/\b(\d{1,2})[\/.](\d{1,2})(?:[\/.](\d{2,4}))?\b/))) curDate=fixYear(+m[1],+m[2]-1,m[3]);
     else if((m=line.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?:\s+(\d{2,4}))?/i))) curDate=fixYear(+m[1],MON[m[2].toLowerCase()],m[3]);
     const fm=[...line.matchAll(/\b((?:[A-Z]{2}|[A-Z]\d|\d[A-Z]))\s?(\d{2,4})\b/g)].filter(x=>!/^\d+$/.test(x[1]));
@@ -3247,39 +3247,32 @@ function parseText(t){
   const seen={}; return out.filter(f=>{const k=f.date+f.flight; if(seen[k]) return false; seen[k]=1; return true;});
 }
 function apply(list){
-  const R=window.fifoSwings||[]; let fl={}; try{fl=JSON.parse(localStorage.getItem('fifokit_flights')||'{}')}catch(e){}
+  const R=window.fifoSwings||[]; let fl={}; fl=JSON.parse(localStorage.getItem('fifokit_flights')||'{}'); if(!fl||typeof fl!=='object'||Array.isArray(fl)) throw Error('Invalid saved records');
   const extra=fl._extra||[]; let matched=0;
   list.forEach(f=>{ const label=[f.flight,f.depart,f.from&&f.to?f.from+'-'+f.to:''].filter(Boolean).join(' ');
     const out=R.find(r=>iso(r[1])===f.date), home=R.find(r=>iso(r[2])===f.date);
-    if(out){ const k=out[1].toISOString().slice(0,10); fl[k]=fl[k]||{}; fl[k].out=label; matched++; }
-    else if(home){ const k=home[1].toISOString().slice(0,10); fl[k]=fl[k]||{}; fl[k].home=label; matched++; }
+    if(out){ const k=out[1].toISOString().slice(0,10); fl[k]=fl[k]||{}; if(!fl[k].out||fl[k].out===label){fl[k].out=label; matched++;} else if(!extra.some(x=>x.date===f.date&&x.flight===f.flight)) extra.push(f); }
+    else if(home){ const k=home[1].toISOString().slice(0,10); fl[k]=fl[k]||{}; if(!fl[k].home||fl[k].home===label){fl[k].home=label; matched++;} else if(!extra.some(x=>x.date===f.date&&x.flight===f.flight)) extra.push(f); }
     else if(!extra.some(x=>x.date===f.date&&x.flight===f.flight)) extra.push(f); });
-  fl._extra=extra; try{localStorage.setItem('fifokit_flights',JSON.stringify(fl))}catch(e){}
+  fl._extra=extra; localStorage.setItem('fifokit_flights',JSON.stringify(fl));
   if(window.fifoFlightsReload) window.fifoFlightsReload();
   return matched;
 }
 function show(list,matched){
   $('fiFound').innerHTML= list.length ? `Found ${list.length} flight${list.length>1?'s':''}; ${matched} matched to your swing dates. ${list.length-matched?'The rest are listed under Other flights. Check your first fly-out date and roster if they should match.':''}` : 'No flights found. Check the text or screenshot shows flight numbers and dates.';
 }
-$('fiRead').addEventListener('click',()=>{ const list=parseText($('fiText').value||''); show(list,apply(list)); });
-(async()=>{
-  const sample=window.claude&&window.claude.use?await window.claude.use('sample'):null;
-  const caps=sample?await sample.limits().catch(()=>null):null;
-  if(!caps||!caps.images){ $('fiShotNote').textContent='Screenshot reading works when you open this kit signed in to Claude. You can still paste the roster text below.'; return; }
-  $('fiShot').hidden=false; $('fiShotNote').textContent='Your screenshot is sent to Claude to read. Nothing else is shared.';
-  $('fiFile').accept=(caps.images.mediaTypes||['image/png','image/jpeg']).join(',');
-  $('fiFile').addEventListener('change',async e=>{
-    const files=[...(e.target.files||[])].slice(0,caps.images.maxCount||3); if(!files.length) return;
-    $('fiFound').textContent='Reading your screenshot…';
-    const today=iso(new Date());
-    try{
-      const data=await sample.json(`These images are screenshots of a FIFO worker's roster or flight booking. Today is ${today}. List every flight you can see. Return only a JSON array of objects: {"date":"YYYY-MM-DD","flight":"airline code and number, e.g. QF1234","depart":"HH:MM 24-hour or empty","from":"3-letter airport code or empty","to":"3-letter airport code or empty"}. If a year is missing, use the next date on or after today. Do not guess anything that is not shown. Return [] if there are no flights.`,{images:files,modelTier:'quick'});
-      const list=(Array.isArray(data)?data:[]).filter(f=>f&&/^\d{4}-\d{2}-\d{2}$/.test(f.date||'')&&f.flight).map(f=>({date:f.date,flight:String(f.flight).replace(/\s+/g,''),depart:f.depart||'',from:f.from||'',to:f.to||''}));
-      show(list,apply(list));
-    }catch(err){ $('fiFound').textContent= err&&err.code==='not_granted' ? 'Claude access was not allowed, so the screenshot was not read. You can paste the text instead.' : err&&err.code==='rate_limited' ? 'Too many requests just now. Try again in a minute.' : 'Could not read that screenshot. Try a clearer one, or paste the text.'; }
-    e.target.value='';
-  });
-})();
+let pending=[],busy=false;
+const note=$('fiFound'), ta=$('fiText'), save=$('fiSave');
+function invalidate(){pending=[];save.disabled=true;}
+ta.addEventListener('input',invalidate);
+$('fiRead').addEventListener('click',()=>{if(busy)return;pending=parseText(ta.value||'');save.disabled=!pending.length;note.textContent=pending.length?pending.map(f=>[f.date,f.flight,f.depart,f.from,f.to].join(' ')).join(' | ')+' — Check dates and flights before saving. Existing conflicting flights are kept.':'No flights found. Edit the text and try again.';});
+save.addEventListener('click',()=>{if(busy||!pending.length)return;try{const list=pending.slice();const n=apply(list);invalidate();show(list,n);}catch(e){note.textContent='Save failed. Check storage and retry; existing records were not intentionally replaced.';}});
+async function ingest(files){if(busy)return;invalidate();if(!files.length)return;if(files.length>4||files.some(f=>f.size>15*1024*1024)){note.textContent='Choose up to four files, each under 15 MB.';return;}busy=true;try{let out=[];for(const f of files){const t=await window.fifoRead(f,m=>note.textContent=m);if(t&&t.trim())out.push(t.trim());}if(!out.length)throw Error('No text');ta.value=[ta.value,...out].filter(Boolean).join('\n\n');note.textContent='Text extracted. Check it, then select Review flights.';}catch(e){note.textContent='Could not read files. Try a clearer screenshot or paste text.';}finally{busy=false;}}
+for(const id of ['fiFile','fiCamera'])$(id).addEventListener('change',e=>{const f=Array.from(e.target.files||[]);e.target.value='';ingest(f);});
+ta.addEventListener('paste',e=>{const files=Array.from(e.clipboardData?.files||[]);if(files.length){e.preventDefault();ingest(files);}});
+$('fiPaste').addEventListener('click',async()=>{if(busy)return;try{const items=await navigator.clipboard.read();const files=[];for(const item of items){const type=item.types.find(t=>t.startsWith('image/'));if(type)files.push(await item.getType(type));}if(files.length)await ingest(files);else{const t=await navigator.clipboard.readText();ta.value=[ta.value,t].filter(Boolean).join('\n');invalidate();note.textContent='Text pasted. Select Review flights.';}}catch(e){note.textContent='Clipboard unavailable. Long-press the text box to paste, or choose Add files or screenshots.';}});
+$('fiShotNote').textContent='Read files on your device. Review extracted flight details before saving. Clipboard access depends on your browser.';
+
 })();
 </script>
 <script>
@@ -4262,7 +4255,7 @@ $('wkDCopy').addEventListener('click',function(){ var t=['My work expenses (FIFO
   try{navigator.clipboard.writeText(t).then(function(){b.textContent='✅ Copied'; setTimeout(function(){b.textContent='📋 Copy list for tax time'},1800)},function(){})}catch(e){} });
 
 /* ---------- quick actions ---------- */
-$('qSwing').addEventListener('click',function(){ var p=$('mfPlus'); if(p) p.click(); });
+$('qSwing').addEventListener('click',function(){ location.hash='#swings'; });
 $('qSave').addEventListener('click',function(){ setMode('work'); setTimeout(function(){ $('wkAmt').scrollIntoView({behavior:'smooth',block:'center'}); $('wkAmt').focus(); },50); });
 
 /* ---------- search ---------- */
